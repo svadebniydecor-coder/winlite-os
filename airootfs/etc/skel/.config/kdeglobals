@@ -1,0 +1,18 @@
+[General]
+ColorScheme=BreezeDark
+Name=WinLite Dark Smoky Glass
+
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+SingleClick=false
+
+[Colors:Window]
+BackgroundNormal=16,18,24
+BackgroundAlternate=22,25,34
+ForegroundNormal=248,250,252
+DecorationFocus=94,234,212
+DecorationHover=45,212,191
+
+[Colors:View]
+BackgroundNormal=12,14,20
+ForegroundNormal=241,245,249

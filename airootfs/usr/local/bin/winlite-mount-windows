@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# WinLite OS — Auto-mount detected Windows NTFS SSD partitions read-only/rw under /mnt/Windows*
+set -euo pipefail
+
+if [[ $EUID -ne 0 ]]; then
+  exec sudo "$0" "$@"
+fi
+
+MODE="${1:-ro}" # ro (safe default alongside Windows Fast Startup) or rw
+echo "==> Пошук розділів Windows (NTFS) на SSD/NVMe..."
+
+mapfile -t PARTS < <(lsblk -rn -o PATH,FSTYPE,LABEL,SIZE | awk '$2 == "ntfs" {print $1 "|" $3 "|" $4}')
+
+if [[ ${#PARTS[@]} -eq 0 ]]; then
+  echo "NTFS-розділів не знайдено."
+  exit 0
+fi
+
+idx=1
+for entry in "${PARTS[@]}"; do
+  IFS='|' read -r DEV LABEL SIZE <<< "$entry"
+  SAFE_NAME="$(echo "${LABEL:-Windows_${idx}}" | tr -cd '[:alnum:]_-')"
+  MNT="/mnt/${SAFE_NAME}"
+  mkdir -p "$MNT"
+  if mountpoint -q "$MNT"; then
+    echo "  Вже змонтовано: $DEV ($SIZE) -> $MNT"
+  else
+    echo "  Монтую $DEV ($SIZE) -> $MNT [$MODE]..."
+    mount -t ntfs-3g -o "$MODE,uid=1000,gid=1000,umask=022" "$DEV" "$MNT" || echo "  Пропущено $DEV (можливо увімкнено Windows Fast Startup — спробуйте ro або вимкніть Fast Startup у Windows)"
+  fi
+  ((idx++))
+done

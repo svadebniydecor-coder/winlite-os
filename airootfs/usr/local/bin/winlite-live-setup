@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Live USB first-boot setup: create default 'winlite' user safely with sudo
+if ! id -u winlite >/dev/null 2>&1; then
+  useradd -m -G wheel,video,audio,storage,network,gamemode -s /bin/bash winlite || true
+  echo "winlite:winlite" | chpasswd || true
+fi
+sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers || true
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  plymouth-set-default-theme liquid-orbit || true
+fi
+chown -R winlite:winlite /home/winlite || true

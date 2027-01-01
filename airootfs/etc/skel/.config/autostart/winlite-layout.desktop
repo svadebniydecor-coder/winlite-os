@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=WinLite OS Welcome & Layout
+Exec=/usr/local/bin/winlite-apply-layout
+Icon=winlite-os
+Type=Application
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;

@@ -1,0 +1,11 @@
+[Unit]
+Description=WinLite OS Live USB User & Branding Setup
+Before=sddm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/winlite-live-setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

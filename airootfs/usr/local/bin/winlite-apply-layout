@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# WinLite OS — First-boot layout helper (macOS Sequoia-style floating Dock + Aurora wallpaper)
+set -euo pipefail
+
+WALLPAPER="/usr/share/wallpapers/WinLite/aurora.png"
+if [[ -f "$WALLPAPER" ]] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+  plasma-apply-wallpaperimage "$WALLPAPER" >/dev/null 2>&1 || true
+fi
+
+# Register MIME handlers for Windows .exe / .msi / .bat / .cmd
+if command -v xdg-mime >/dev/null 2>&1; then
+  xdg-mime default winlite-runner.desktop application/x-ms-dos-executable || true
+  xdg-mime default winlite-runner.desktop application/x-msi || true
+  xdg-mime default winlite-runner.desktop application/x-msdownload || true
+  xdg-mime default winlite-runner.desktop application/x-bat || true
+fi
+
+# Launch WinLite Center on first boot
+if command -v /usr/local/bin/winlite-center >/dev/null 2>&1; then
+  if [[ ! -f "$HOME/.config/winlite-welcomed" ]]; then
+    touch "$HOME/.config/winlite-welcomed"
+    nohup /usr/local/bin/winlite-center >/dev/null 2>&1 &
+  fi
+fi

@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""WinLite OS — Real PyQt6 Control Center, Driver Center (GTX 1650/AMD/Intel), Hogwarts Optimizer & Honest Specs."""
+from __future__ import annotations
+
+import os
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QIcon, QFont
+from PyQt6.QtWidgets import (
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QTabWidget, QTextEdit, QFileDialog, QMessageBox, QFrame, QScrollArea
+)
+
+WALLPAPERS_DIR = Path("/usr/share/wallpapers/WinLite")
+HOGWARTS_INI = """[SystemSettings]
+r.TextureStreaming=1
+r.Streaming.PoolSize=2048
+r.Streaming.LimitPoolSizeToVRAM=1
+r.Streaming.UseFixedPoolSize=1
+r.Fog=0
+r.VolumetricCloud=0
+"""
+HOGWARTS_LAUNCH = "VKD3D_CONFIG=no_upload_hvv DXVK_ASYNC=1 gamemoderun mangohud %command%"
+
+DARK_GLASS_QSS = """
+QWidget {
+    background-color: #0e1017;
+    color: #f1f5f9;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 13px;
+}
+QTabWidget::pane {
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    background: rgba(18,22,30,0.86);
+    padding: 8px;
+}
+QTabBar::tab {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 7px 14px;
+    margin-right: 6px;
+    color: #cbd5e1;
+}
+QTabBar::tab:selected {
+    background: rgba(45,212,191,0.18);
+    border-color: rgba(45,212,191,0.45);
+    color: #5eead4;
+    font-weight: 600;
+}
+QPushButton {
+    background: rgba(255,255,255,0.09);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 8px;
+    padding: 7px 14px;
+    color: #f8fafc;
+}
+QPushButton:hover { background: rgba(255,255,255,0.16); }
+QPushButton#primary {
+    background: #0d9488;
+    border-color: rgba(94,234,212,0.5);
+    font-weight: 600;
+}
+QPushButton#primary:hover { background: #14b8a6; }
+QFrame#card {
+    background: rgba(255,255,255,0.045);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 12px;
+    padding: 12px;
+}
+QTextEdit {
+    background: rgba(4,6,10,0.85);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    color: #dbeafe;
+    padding: 8px;
+}
+"""
+
+
+def run_cmd(cmd: list[str]) -> str:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=6)
+        return (r.stdout or r.stderr).strip()
+    except Exception as exc:
+        return f"(недоступно: {exc})"
+
+
+class WinLiteCenter(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("WinLite Center — Driver, Gaming & System")
+        self.resize(820, 560)
+        icon_path = Path("/usr/share/icons/hicolor/256x256/apps/winlite-os.png")
+        if icon_path.exists():
+            self.setWindowIcon(QIcon(str(icon_path)))
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 16, 16, 16)
+        root.setSpacing(12)
+
+        hdr = QLabel("<b>WinLite OS 2.1</b> · Control &amp; Driver Center")
+        hdr.setStyleSheet("font-size: 18px; color: #f8fafc;")
+        root.addWidget(hdr)
+
+        tabs = QTabWidget()
+        tabs.addTab(self._build_drivers_tab(), "Driver Center")
+        tabs.addTab(self._build_gaming_tab(), "Hogwarts / Ігри")
+        tabs.addTab(self._build_wallpapers_tab(), "Шпалери")
+        tabs.addTab(self._build_specs_tab(), "Чесні характеристики")
+        root.addWidget(tabs)
+
+    def _card(self) -> tuple[QFrame, QVBoxLayout]:
+        f = QFrame()
+        f.setObjectName("card")
+        lay = QVBoxLayout(f)
+        lay.setSpacing(8)
+        return f, lay
+
+    def _build_drivers_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        c1, cl1 = self._card()
+        gpu_txt = run_cmd(["bash", "-c", "lspci | grep -Ei 'vga|3d|display' || echo 'GPU не знайдено'"])
+        cl1.addWidget(QLabel("<b>Виявлені відеокарти (lspci):</b>"))
+        out = QTextEdit()
+        out.setReadOnly(True)
+        out.setMaximumHeight(95)
+        out.setText(gpu_txt)
+        cl1.addWidget(out)
+
+        nv_txt = run_cmd(["bash", "-c", "command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total,temperature.gpu --format=csv,noheader || echo 'NVIDIA драйвер не активний або інша GPU'"])
+        cl1.addWidget(QLabel(f"NVIDIA статус: <span style='color:#5eead4'>{nv_txt}</span>"))
+
+        row = QHBoxLayout()
+        btn_asus = QPushButton("Встановити asusctl / supergfxctl (ASUS Gaming)")
+        btn_asus.setObjectName("primary")
+        btn_asus.clicked.connect(lambda: self._run_in_terminal("sudo /usr/local/bin/winlite-asus-setup"))
+        btn_vk = QPushButton("Перевірити Vulkan (vulkaninfo)")
+        btn_vk.clicked.connect(lambda: self._run_in_terminal("vulkaninfo --summary | head -n 45; read -r -p 'Enter...' _"))
+        row.addWidget(btn_asus)
+        row.addWidget(btn_vk)
+        cl1.addLayout(row)
+        lay.addWidget(c1)
+
+        c2, cl2 = self._card()
+        cl2.addWidget(QLabel("<b>Windows розділи (Dual-Boot NTFS / SSD):</b>"))
+        row2 = QHBoxLayout()
+        btn_mnt = QPushButton("Змонтувати Windows (безпечно read-only)")
+        btn_mnt.clicked.connect(lambda: self._run_in_terminal("sudo /usr/local/bin/winlite-mount-windows ro; read -r -p 'Enter...' _"))
+        btn_trim = QPushButton("TRIM для NVMe SSD")
+        btn_trim.clicked.connect(lambda: self._run_in_terminal("sudo fstrim -av; read -r -p 'Enter...' _"))
+        row2.addWidget(btn_mnt)
+        row2.addWidget(btn_trim)
+        cl2.addLayout(row2)
+        lay.addWidget(c2)
+        lay.addStretch(1)
+        return w
+
+    def _build_gaming_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        c, cl = self._card()
+        cl.addWidget(QLabel("<b>Hogwarts Legacy — Оптимізація під GTX 1650 (4 ГБ VRAM) + 16 ГБ RAM + NVMe</b>"))
+        cl.addWidget(QLabel("Параметри запуску Steam / Proton (вставити у Properties → Launch Options):"))
+        cmd_box = QTextEdit()
+        cmd_box.setReadOnly(True)
+        cmd_box.setMaximumHeight(46)
+        cmd_box.setText(HOGWARTS_LAUNCH)
+        cl.addWidget(cmd_box)
+
+        btn_cp1 = QPushButton("Скопіювати параметри запуску")
+        btn_cp1.clicked.connect(lambda: self._copy(HOGWARTS_LAUNCH))
+        cl.addWidget(btn_cp1)
+
+        cl.addWidget(QLabel("Engine.ini (прибирає статтери на 4 ГБ VRAM — Textures Medium на 16 ГБ RAM, RT OFF, FSR 2.2 Balanced):"))
+        ini_box = QTextEdit()
+        ini_box.setReadOnly(True)
+        ini_box.setMaximumHeight(135)
+        ini_box.setText(HOGWARTS_INI)
+        cl.addWidget(ini_box)
+
+        btn_row = QHBoxLayout()
+        btn_cp2 = QPushButton("Скопіювати Engine.ini")
+        btn_cp2.clicked.connect(lambda: self._copy(HOGWARTS_INI))
+        btn_exe = QPushButton("Запустити .exe / .msi / .bat…")
+        btn_exe.setObjectName("primary")
+        btn_exe.clicked.connect(self._pick_and_run_win)
+        btn_row.addWidget(btn_cp2)
+        btn_row.addWidget(btn_exe)
+        cl.addLayout(btn_row)
+
+        note = QLabel("Чесно: ігри з kernel anti-cheat (Valorant, Fortnite, CoD Warzone) працюють тільки на Windows (Dual-Boot).")
+        note.setStyleSheet("color:#fcd34d;font-size:12px;")
+        cl.addWidget(note)
+        lay.addWidget(c)
+        lay.addStretch(1)
+        return w
+
+    def _build_wallpapers_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        c, cl = self._card()
+        cl.addWidget(QLabel("<b>Шпалери WinLite OS (Sequoia Glass)</b>"))
+        row = QHBoxLayout()
+        for key, title in [("aurora", "Aurora"), ("sunset", "Sunset"), ("emerald", "Emerald")]:
+            b = QPushButton(title)
+            b.clicked.connect(lambda _=False, k=key: self._apply_wp(WALLPAPERS_DIR / f"{k}.png"))
+            row.addWidget(b)
+        cl.addLayout(row)
+
+        b_custom = QPushButton("Обрати свою картинку з диска / SSD…")
+        b_custom.setObjectName("primary")
+        b_custom.clicked.connect(self._pick_custom_wp)
+        cl.addWidget(b_custom)
+
+        b_inst = QPushButton("Встановити WinLite OS на SSD (Dual-Boot)…")
+        b_inst.clicked.connect(lambda: self._run_in_terminal("sudo /usr/local/bin/winlite-install"))
+        cl.addWidget(b_inst)
+        lay.addWidget(c)
+        lay.addStretch(1)
+        return w
+
+    def _build_specs_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        txt = QTextEdit()
+        txt.setReadOnly(True)
+        info = [
+            f"OS:       WinLite OS 2.1 (Arch Linux base, KDE Plasma 6)",
+            f"Kernel:   {platform.release()}",
+            f"CPU:      {run_cmd(['bash','-c','grep -m1 \"model name\" /proc/cpuinfo | cut -d: -f2']).strip()}",
+            f"RAM:      {run_cmd(['free','-h'])}",
+            "",
+            "Диски / NVMe SSD:",
+            run_cmd(["lsblk", "-d", "-o", "NAME,SIZE,MODEL,TRAN"]),
+        ]
+        txt.setText("\n".join(info))
+        lay.addWidget(txt)
+        return w
+
+    def _copy(self, text: str) -> None:
+        QApplication.clipboard().setText(text)
+        QMessageBox.information(self, "WinLite Center", "Скопійовано у буфер обміну!")
+
+    def _apply_wp(self, path: Path) -> None:
+        if not path.exists():
+            QMessageBox.warning(self, "Шпалери", f"Файл не знайдено: {path}")
+            return
+        if shutil.which("plasma-apply-wallpaperimage"):
+            subprocess.Popen(["plasma-apply-wallpaperimage", str(path)])
+            QMessageBox.information(self, "Шпалери", f"Встановлено: {path.name}")
+        else:
+            QMessageBox.information(self, "Шпалери", f"Обрано файл: {path}")
+
+    def _pick_custom_wp(self) -> None:
+        f, _ = QFileDialog.getOpenFileName(self, "Обрати шпалери", str(Path.home()), "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
+        if f:
+            self._apply_wp(Path(f))
+
+    def _pick_and_run_win(self) -> None:
+        f, _ = QFileDialog.getOpenFileName(self, "Запустити Windows файл", str(Path.home()), "Windows files (*.exe *.msi *.bat *.cmd)")
+        if f:
+            subprocess.Popen(["/usr/local/bin/winlite-run", f])
+
+    def _run_in_terminal(self, cmd: str) -> None:
+        if shutil.which("konsole"):
+            subprocess.Popen(["konsole", "-e", "bash", "-c", cmd])
+        else:
+            subprocess.Popen(["bash", "-c", cmd])
+
+
+def main() -> None:
+    app = QApplication(sys.argv)
+    app.setStyleSheet(DARK_GLASS_QSS)
+    win = WinLiteCenter()
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

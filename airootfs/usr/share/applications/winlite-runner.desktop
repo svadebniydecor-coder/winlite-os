@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=WinLite WinCompat (.exe/.msi/.bat)
+Comment=Run Windows executables, installers, and batch scripts via Wine/DXVK
+Exec=/usr/local/bin/winlite-run %f
+Icon=winlite-os
+Terminal=false
+Type=Application
+Categories=System;Utility;Emulator;
+MimeType=application/x-ms-dos-executable;application/x-msi;application/x-msdownload;application/x-bat;application/x-cmd;
+NoDisplay=false

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# WinLite OS — WinCompat Launcher for Windows .exe / .msi / .bat / .cmd
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+  echo "Використання: winlite-run <шлях-до-.exe|.msi|.bat|.cmd> [аргументи...]"
+  exit 1
+fi
+
+FILE="$1"
+shift || true
+
+if [[ ! -f "$FILE" ]]; then
+  notify-send -a "WinCompat" "Файл не знайдено" "$FILE" 2>/dev/null || true
+  exit 1
+fi
+
+EXT="${FILE##*.}"
+EXT="${EXT,,}"
+
+export WINEPREFIX="${WINEPREFIX:-$HOME/.winlite-wine}"
+export WINEDEBUG="${WINEDEBUG:--all}"
+export DXVK_ASYNC="${DXVK_ASYNC:-1}"
+export VKD3D_CONFIG="${VKD3D_CONFIG:-no_upload_hvv}"
+
+# Enable NVIDIA PRIME offload automatically on hybrid ASUS Gaming GTX 1650 laptops
+RUN_PREFIX=()
+if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+  export __NV_PRIME_RENDER_OFFLOAD=1
+  export __GLX_VENDOR_LIBRARY_NAME=nvidia
+  export __VK_LAYER_NV_optimus=NVIDIA_only
+fi
+if command -v gamemoderun >/dev/null 2>&1; then
+  RUN_PREFIX+=(gamemoderun)
+fi
+if [[ "${WINLITE_MANGOHUD:-0}" == "1" ]] && command -v mangohud >/dev/null 2>&1; then
+  RUN_PREFIX+=(mangohud)
+fi
+
+mkdir -p "$WINEPREFIX"
+LOG_DIR="$HOME/.cache/winlite"
+mkdir -p "$LOG_DIR"
+LOG_FILE="$LOG_DIR/wincompat.log"
+
+notify-send -a "WinCompat" "Запуск Windows файлу" "$(basename "$FILE")" 2>/dev/null || true
+echo "[$(date -Is)] Launching $FILE (ext=$EXT)" >> "$LOG_FILE"
+
+case "$EXT" in
+  exe)
+    exec "${RUN_PREFIX[@]}" wine "$FILE" "$@" >> "$LOG_FILE" 2>&1
+    ;;
+  msi)
+    exec "${RUN_PREFIX[@]}" wine msiexec /i "$FILE" "$@" >> "$LOG_FILE" 2>&1
+    ;;
+  bat|cmd)
+    exec "${RUN_PREFIX[@]}" wine cmd /c "$FILE" "$@" >> "$LOG_FILE" 2>&1
+    ;;
+  *)
+    notify-send -a "WinCompat" "Непідтримуваний тип" ".$EXT" 2>/dev/null || true
+    exit 2
+    ;;
+esac

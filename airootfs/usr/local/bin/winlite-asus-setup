@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# WinLite OS — Optional ASUS Gaming Laptop Setup (asusctl, supergfxctl, battery limit, NVMe TRIM)
+set -euo pipefail
+
+if [[ $EUID -ne 0 ]]; then
+  exec sudo "$0" "$@"
+fi
+
+echo "==> Налаштування ASUS Gaming (asusctl / supergfxctl) для GTX 1650 + NVMe SSD..."
+echo "    Це додасть офіційний репозиторій asus-linux (g14) і встановить asusctl та supergfxctl."
+read -r -p "Продовжити? [y/N]: " ans
+if [[ ! "$ans" =~ ^[Yy]$ ]]; then
+  echo "Скасовано."
+  exit 0
+fi
+
+pacman-key --recv-keys 8F654886F17D497FEFE3DB448B15A6B0E9A3FA35
+pacman-key --lsign-key 8F654886F17D497FEFE3DB448B15A6B0E9A3FA35
+
+if ! grep -q '^\[g14\]' /etc/pacman.conf; then
+  cat >> /etc/pacman.conf <<'EOF'
+
+[g14]
+Server = https://arch.asus-linux.org
+EOF
+fi
+
+pacman -Sy --noconfirm asusctl supergfxctl
+systemctl enable --now power-profiles-daemon.service || true
+systemctl enable --now supergfxd.service || true
+systemctl enable --now fstrim.timer || true
+
+if command -v asusctl >/dev/null 2>&1; then
+  asusctl -c 80 || true
+  echo "==> Ліміт заряду батареї встановлено на 80%."
+fi
+
+echo "==> Готово! Перезавантажте систему, щоб активувати supergfxctl (Hybrid / Integrated / Dedicated)."

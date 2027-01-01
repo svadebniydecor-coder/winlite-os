@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Liquid Orbit
+Description=WinLite OS animated silver intertwined arcs boot splash on pure black
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/liquid-orbit
+ScriptFile=/usr/share/plymouth/themes/liquid-orbit/liquid-orbit.script
